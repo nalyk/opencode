@@ -45,19 +45,44 @@ A modern, state-of-the-art Angular client for the OpenCode AI development tool.
 
 - Node.js 22+
 - npm 10+
-- OpenCode backend server running
 
 ### Installation
 
 ```bash
 # Install dependencies
 npm install
+```
 
+### Starting the Development Environment
+
+**Important**: You must start the OpenCode backend server BEFORE running the Angular client.
+
+#### Step 1: Start the OpenCode Backend Server
+
+From the repository root, start the backend server on port 3000:
+
+```bash
+# Using opencode CLI
+opencode serve --port 3000
+
+# OR using bun (from repository root)
+bun run dev --port 3000
+```
+
+The server will start at http://localhost:3000
+
+#### Step 2: Start the Angular Client
+
+In a separate terminal, from the `packages/angular-client` directory:
+
+```bash
 # Start development server
 npm run dev
 ```
 
 The client will be available at http://localhost:4200 and will proxy API requests to http://localhost:3000.
+
+**Note**: If you see proxy connection errors like `ECONNREFUSED 127.0.0.1:3000`, make sure the backend server is running on port 3000 as described in Step 1.
 
 ### Build
 
