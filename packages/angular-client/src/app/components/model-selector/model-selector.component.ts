@@ -1,6 +1,7 @@
 import { Component, OnInit, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { ApiService } from '../../services/api.service';
 
 interface ModelOption {
@@ -37,6 +38,16 @@ interface ModelOption {
           </option>
         </optgroup>
       </select>
+      <button
+        class="filter-btn"
+        [class.active]="showOnlyFree"
+        (click)="toggleFreeFilter()"
+        title="Show only free OpenRouter models">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        </svg>
+        FREE
+      </button>
     </div>
   `,
   styles: [`
@@ -99,16 +110,54 @@ interface ModelOption {
       color: var(--text-primary);
       background: var(--bg-tertiary);
     }
+
+    .filter-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.4rem 0.6rem;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--primary);
+      color: var(--text-primary);
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
   `]
 })
 export class ModelSelectorComponent implements OnInit {
   @Output() modelSelected = new EventEmitter<{ providerID: string; modelID: string }>();
 
   providers: Array<{ id: string; name: string; models: Array<any> }> = [];
+  allProviders: Array<{ id: string; name: string; models: Array<any> }> = [];
   selectedModel: string = '';
   loading = true;
+  showOnlyFree = false;
+  freeModelIds: Set<string> = new Set();
+  fetchingFreeModels = false;
 
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private http: HttpClient
+  ) {}
 
   ngOnInit(): void {
     this.loadProviders();
@@ -118,7 +167,7 @@ export class ModelSelectorComponent implements OnInit {
     this.apiService.getProviders().subscribe({
       next: (response) => {
         // Transform providers data into a flat structure
-        this.providers = response.providers.map(provider => ({
+        this.allProviders = response.providers.map(provider => ({
           id: provider.id,
           name: provider.name,
           models: Object.values(provider.models).map((model: any) => ({
@@ -126,9 +175,13 @@ export class ModelSelectorComponent implements OnInit {
             name: model.name,
             cost: model.cost,
             reasoning: model.reasoning,
-            toolCall: model.tool_call
+            toolCall: model.tool_call,
+            releaseDate: model.release_date
           }))
         }));
+
+        // Apply filter
+        this.applyFilter();
 
         // Set default model if available
         if (response.default && response.default['openrouter']) {
@@ -137,13 +190,70 @@ export class ModelSelectorComponent implements OnInit {
         }
 
         this.loading = false;
-        console.log('[Model Selector] ✓ Loaded providers:', this.providers.length);
+        console.log('[Model Selector] ✓ Loaded providers:', this.allProviders.length);
       },
       error: (error) => {
         console.error('[Model Selector] ✗ Failed to load providers:', error);
         this.loading = false;
       }
     });
+  }
+
+  toggleFreeFilter(): void {
+    this.showOnlyFree = !this.showOnlyFree;
+
+    if (this.showOnlyFree && this.freeModelIds.size === 0) {
+      // Fetch free models from OpenRouter API dynamically
+      this.fetchingFreeModels = true;
+      console.log('[Model Selector] Fetching free models from OpenRouter API...');
+
+      this.http.get<any>('https://openrouter.ai/api/v1/models').subscribe({
+        next: (response) => {
+          // Extract IDs of models that are free (pricing.prompt == "0" and pricing.completion == "0")
+          this.freeModelIds = new Set(
+            response.data
+              .filter((m: any) => m.pricing?.prompt === '0' && m.pricing?.completion === '0')
+              .map((m: any) => m.id)
+          );
+          console.log(`[Model Selector] ✓ Fetched ${this.freeModelIds.size} free models from OpenRouter`);
+          this.fetchingFreeModels = false;
+          this.applyFilter();
+        },
+        error: (error) => {
+          console.error('[Model Selector] ✗ Failed to fetch free models from OpenRouter:', error);
+          this.fetchingFreeModels = false;
+          // Fallback to local filtering
+          this.applyFilter();
+        }
+      });
+    } else {
+      this.applyFilter();
+    }
+
+    console.log(`[Model Selector] Filter: ${this.showOnlyFree ? 'FREE only' : 'ALL'}`);
+  }
+
+  private applyFilter(): void {
+    if (this.showOnlyFree) {
+      // Show only models that are in the OpenRouter free list
+      this.providers = this.allProviders
+        .filter(p => p.id === 'openrouter')
+        .map(p => ({
+          ...p,
+          models: p.models
+            .filter(m => this.freeModelIds.has(m.id))  // Only show models from OpenRouter's free list
+            .sort((a, b) => {
+              // Sort by release_date descending (newest first)
+              const dateA = new Date(a.releaseDate || '1970-01-01').getTime();
+              const dateB = new Date(b.releaseDate || '1970-01-01').getTime();
+              return dateB - dateA;
+            })
+        }))
+        .filter(p => p.models.length > 0);
+    } else {
+      // Show all providers
+      this.providers = [...this.allProviders];
+    }
   }
 
   onModelChange(): void {

@@ -30,12 +30,13 @@ import { ModelSelectorComponent } from '../model-selector/model-selector.compone
         ></app-model-selector>
 
         <div class="controls">
-          <select class="control-select" [(ngModel)]="selectedAgent">
-            <option value="build">Build</option>
-            <option value="plan">Plan</option>
+          <select class="control-select" [(ngModel)]="selectedAgent" title="Agent">
+            <option *ngFor="let agent of availableAgents" [value]="agent.name">
+              {{ agent.name | titlecase }}
+            </option>
           </select>
 
-          <select class="control-select" [(ngModel)]="selectedMode">
+          <select class="control-select" [(ngModel)]="selectedMode" title="Mode">
             <option value="code">Code</option>
             <option value="plan">Plan</option>
           </select>
@@ -340,8 +341,10 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
   selectedModel: { providerID: string; modelID: string } | null = null;
   sessionStats = { tokensIn: 0, tokensOut: 0, reasoning: 0, cost: 0 };
   toolsConfig: { [key: string]: boolean } = {};
+  availableAgents: Array<{name: string; description?: string; mode: string}> = [];
   selectedAgent: string = 'build';
   selectedMode: string = 'code';
+  customInstructions: string[] = [];
   private subscriptions = new Subscription();
   private shouldScrollToBottom = false;
   private previousMessageCount = 0;
@@ -363,6 +366,17 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
       },
       error: (error) => {
         console.error('[Session Detail] ✗ Failed to load config:', error);
+      }
+    });
+
+    // Load available agents from backend
+    this.apiService.getAgents().subscribe({
+      next: (agents) => {
+        this.availableAgents = agents.filter(a => a.mode === 'primary');
+        console.log('[Session Detail] ✓ Agents loaded:', this.availableAgents.map(a => a.name));
+      },
+      error: (error) => {
+        console.error('[Session Detail] ✗ Failed to load agents:', error);
       }
     });
 
@@ -495,6 +509,11 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
     // Include agent and mode
     payload.agent = this.selectedAgent;
     payload.mode = this.selectedMode;
+
+    // Include custom instructions if any
+    if (this.customInstructions.length > 0) {
+      payload.system = this.customInstructions;
+    }
 
     // Include model if one is selected
     if (this.selectedModel) {

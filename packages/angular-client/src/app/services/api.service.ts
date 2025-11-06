@@ -97,6 +97,10 @@ export class ApiService {
     return this.http.get<ProvidersResponse>(`${this.baseUrl}/config/providers`);
   }
 
+  getAgents(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/agent`);
+  }
+
   // File endpoints
   listFiles(path: string): Observable<FileNode[]> {
     return this.http.get<FileNode[]>(`${this.baseUrl}/file`, {
