@@ -13,30 +13,175 @@ export interface SessionInfo {
   };
 }
 
-export interface MessagePart {
-  type: 'text' | 'tool_use' | 'tool_result' | 'thinking';
-  id?: string;
-  text?: string;
-  name?: string;
-  input?: any;
-  content?: any;
-  tool_use_id?: string;
-  is_error?: boolean;
+// Message Part Types matching backend MessageV2
+export interface BaseMessagePart {
+  id: string;
+  sessionID: string;
+  messageID: string;
 }
 
-export interface MessageInfo {
-  id: string;
-  session: string;
-  role: 'user' | 'assistant';
-  sender?: string;
+export interface TextPart extends BaseMessagePart {
+  type: 'text';
+  text: string;
+  synthetic?: boolean;
+  time?: {
+    start: number;
+    end?: number;
+  };
+  metadata?: Record<string, any>;
+}
+
+export interface ReasoningPart extends BaseMessagePart {
+  type: 'reasoning';
+  text: string;
+  metadata?: Record<string, any>;
+  time: {
+    start: number;
+    end?: number;
+  };
+}
+
+export interface FilePart extends BaseMessagePart {
+  type: 'file';
+  mime: string;
+  filename?: string;
+  url: string;
+  source?: any;
+}
+
+export interface AgentPart extends BaseMessagePart {
+  type: 'agent';
+  name: string;
+  source?: {
+    value: string;
+    start: number;
+    end: number;
+  };
+}
+
+export interface ToolState {
+  status: 'pending' | 'running' | 'completed' | 'error';
+  input: Record<string, any>;
+  output?: string;
+  error?: string;
+  title?: string;
+  metadata?: Record<string, any>;
+  time?: {
+    start: number;
+    end?: number;
+  };
+  raw?: string;
+  attachments?: FilePart[];
+}
+
+export interface ToolPart extends BaseMessagePart {
+  type: 'tool';
+  callID: string;
+  tool: string;
+  state: ToolState;
+  metadata?: Record<string, any>;
+}
+
+export interface RetryPart extends BaseMessagePart {
+  type: 'retry';
+  attempt: number;
+  error: any;
   time: {
     created: number;
-    updated: number;
   };
-  parent?: string;
-  reverted?: boolean;
-  state?: 'pending' | 'streaming' | 'complete' | 'error';
 }
+
+export interface StepStartPart extends BaseMessagePart {
+  type: 'step-start';
+  snapshot?: string;
+}
+
+export interface StepFinishPart extends BaseMessagePart {
+  type: 'step-finish';
+  reason: string;
+  snapshot?: string;
+  cost: number;
+  tokens: {
+    input: number;
+    output: number;
+    reasoning: number;
+    cache: {
+      read: number;
+      write: number;
+    };
+  };
+}
+
+export interface SnapshotPart extends BaseMessagePart {
+  type: 'snapshot';
+  snapshot: string;
+}
+
+export interface PatchPart extends BaseMessagePart {
+  type: 'patch';
+  hash: string;
+  files: string[];
+}
+
+export type MessagePart =
+  | TextPart
+  | ReasoningPart
+  | FilePart
+  | AgentPart
+  | ToolPart
+  | RetryPart
+  | StepStartPart
+  | StepFinishPart
+  | SnapshotPart
+  | PatchPart;
+
+// Message Info Types matching backend MessageV2
+export interface UserMessageInfo {
+  id: string;
+  sessionID: string;
+  role: 'user';
+  time: {
+    created: number;
+  };
+  summary?: {
+    title?: string;
+    body?: string;
+    diffs: any[];
+  };
+}
+
+export interface AssistantMessageInfo {
+  id: string;
+  sessionID: string;
+  role: 'assistant';
+  time: {
+    created: number;
+    completed?: number;
+  };
+  error?: any;
+  system: string[];
+  parentID: string;
+  modelID: string;
+  providerID: string;
+  mode: string;
+  path: {
+    cwd: string;
+    root: string;
+  };
+  summary?: boolean;
+  cost: number;
+  tokens: {
+    input: number;
+    output: number;
+    reasoning: number;
+    cache: {
+      read: number;
+      write: number;
+    };
+  };
+}
+
+export type MessageInfo = UserMessageInfo | AssistantMessageInfo;
 
 export interface MessageWithParts {
   info: MessageInfo;
@@ -56,8 +201,26 @@ export interface CreateSessionInput {
 }
 
 export interface PromptInput {
-  text: string;
+  sessionID?: string;
+  messageID?: string;
+  model?: {
+    providerID: string;
+    modelID: string;
+  };
   agent?: string;
+  noReply?: boolean;
+  system?: string;
+  tools?: Record<string, boolean>;
+  parts: Array<{
+    type: 'text' | 'file' | 'agent';
+    text?: string;
+    url?: string;
+    mime?: string;
+    filename?: string;
+    name?: string;
+    id?: string;
+    source?: any;
+  }>;
 }
 
 export interface FileDiff {

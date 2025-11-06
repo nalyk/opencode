@@ -9,7 +9,8 @@ import { FileNode, FileContent, FileStatus } from '../models/file.model';
   providedIn: 'root'
 })
 export class ApiService {
-  private baseUrl = '/api';
+  // Backend serves endpoints WITHOUT /api prefix!
+  private baseUrl = '';
 
   constructor(private http: HttpClient) {}
 
