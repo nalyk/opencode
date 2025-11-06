@@ -3,9 +3,10 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { SseService } from './services/sse.service';
 import { StateService } from './services/state.service';
-import { Subscription } from 'rxjs';
+import { Subscription, Observable } from 'rxjs';
 import { HeaderComponent } from './components/header/header.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
+import { ServerEvent } from './models/event.model';
 
 @Component({
   selector: 'app-root',
@@ -45,7 +46,7 @@ import { SidebarComponent } from './components/sidebar/sidebar.component';
   `]
 })
 export class AppComponent implements OnInit, OnDestroy {
-  sidebarOpen$;
+  sidebarOpen$: Observable<boolean>;
   private subscription?: Subscription;
 
   constructor(
@@ -69,7 +70,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sseService.disconnect();
   }
 
-  private handleEvent(event: any): void {
+  private handleEvent(event: ServerEvent): void {
     switch (event.type) {
       case 'session.update':
         // Handle session updates

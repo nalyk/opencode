@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { StateService } from '../../services/state.service';
+import { Observable } from 'rxjs';
+import { SessionInfo } from '../../models/session.model';
 
 @Component({
   selector: 'app-home',
@@ -224,7 +226,7 @@ import { StateService } from '../../services/state.service';
   `]
 })
 export class HomeComponent implements OnInit {
-  sessions$;
+  sessions$: Observable<SessionInfo[]>;
 
   constructor(
     private apiService: ApiService,

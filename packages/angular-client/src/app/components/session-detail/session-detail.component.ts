@@ -35,7 +35,7 @@ import { MessageComponent } from '../message/message.component';
         <div class="input-wrapper">
           <textarea
             [(ngModel)]="inputText"
-            (keydown.enter)="onEnterPress($any($event))"
+            (keydown)="onKeyDown($event)"
             placeholder="Type your message... (Shift+Enter for new line, Enter to send)"
             class="message-input"
             rows="1"
@@ -171,7 +171,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
   messages: MessageWithParts[] = [];
   inputText: string = '';
   loading: boolean = false;
-  private subscription?: Subscription;
+  private subscriptions = new Subscription();
   private shouldScrollToBottom = false;
 
   constructor(
@@ -181,11 +181,13 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
   ) {}
 
   ngOnInit(): void {
-    this.route.params.subscribe(params => {
+    // Subscribe to route params and add to subscriptions for proper cleanup
+    const routeSubscription = this.route.params.subscribe(params => {
       this.sessionId = params['id'];
       this.loadSession();
       this.loadMessages();
     });
+    this.subscriptions.add(routeSubscription);
   }
 
   ngAfterViewChecked(): void {
@@ -196,7 +198,8 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
   }
 
   ngOnDestroy(): void {
-    this.subscription?.unsubscribe();
+    // Unsubscribe from all subscriptions to prevent memory leaks
+    this.subscriptions.unsubscribe();
   }
 
   loadSession(): void {
@@ -242,7 +245,7 @@ export class SessionDetailComponent implements OnInit, OnDestroy, AfterViewCheck
     });
   }
 
-  onEnterPress(event: KeyboardEvent): void {
+  onKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       this.sendMessage();

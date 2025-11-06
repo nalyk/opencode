@@ -1,5 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer } from '@angular/platform-browser';
+import { marked } from 'marked';
 import { MessageWithParts, MessagePart } from '../../models/session.model';
 
 @Component({
@@ -165,19 +167,26 @@ import { MessageWithParts, MessagePart } from '../../models/session.model';
 export class MessageComponent {
   @Input() message!: MessageWithParts;
 
+  constructor(private sanitizer: DomSanitizer) {
+    // Configure marked for security
+    marked.setOptions({
+      breaks: true,
+      gfm: true,
+    });
+  }
+
   formatTime(timestamp: number): string {
     return new Date(timestamp).toLocaleTimeString();
   }
 
   formatText(text: string): string {
-    // Basic markdown-like formatting
-    return text
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
+    // Use marked to parse markdown safely
+    const html = marked.parse(text, { async: false }) as string;
+    // Sanitize the output to prevent XSS using SecurityContext.HTML (value: 1)
+    return this.sanitizer.sanitize(1, html) || '';
   }
 
-  formatJson(obj: any): string {
+  formatJson(obj: unknown): string {
     try {
       return JSON.stringify(obj, null, 2);
     } catch {
@@ -185,7 +194,7 @@ export class MessageComponent {
     }
   }
 
-  formatContent(content: any): string {
+  formatContent(content: unknown): string {
     if (typeof content === 'string') {
       return content;
     }

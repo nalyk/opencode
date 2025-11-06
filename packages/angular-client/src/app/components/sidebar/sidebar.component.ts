@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { StateService } from '../../services/state.service';
 import { SessionInfo } from '../../models/session.model';
+import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-sidebar',
@@ -165,7 +166,7 @@ import { SessionInfo } from '../../models/session.model';
   `]
 })
 export class SidebarComponent implements OnInit {
-  sessions$;
+  sessions$: Observable<SessionInfo[]>;
 
   constructor(
     private apiService: ApiService,
@@ -197,13 +198,16 @@ export class SidebarComponent implements OnInit {
     event.preventDefault();
     event.stopPropagation();
 
-    if (confirm('Are you sure you want to delete this session?')) {
+    // TODO: Replace with a proper confirmation modal for better UX
+    // Using native confirm for now but should be upgraded to a custom modal component
+    if (confirm('Are you sure you want to delete this session? This action cannot be undone.')) {
       this.apiService.deleteSession(sessionId).subscribe({
         next: () => {
           this.stateService.removeSession(sessionId);
         },
         error: (error) => {
           console.error('Failed to delete session:', error);
+          alert('Failed to delete session. Please try again.');
         }
       });
     }

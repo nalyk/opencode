@@ -1,8 +1,10 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { StateService } from '../../services/state.service';
 import { ApiService } from '../../services/api.service';
+import { Observable } from 'rxjs';
+import { SessionInfo } from '../../models/session.model';
 
 @Component({
   selector: 'app-header',
@@ -115,11 +117,12 @@ import { ApiService } from '../../services/api.service';
   `]
 })
 export class HeaderComponent {
-  currentSession$;
+  currentSession$: Observable<SessionInfo | null>;
 
   constructor(
     private stateService: StateService,
-    private apiService: ApiService
+    private apiService: ApiService,
+    private router: Router
   ) {
     this.currentSession$ = this.stateService.currentSession$;
   }
@@ -133,8 +136,8 @@ export class HeaderComponent {
       next: (session) => {
         this.stateService.addSession(session);
         this.stateService.setCurrentSession(session);
-        // Navigate to the new session
-        window.location.href = `/session/${session.id}`;
+        // Navigate using Angular Router (SPA navigation)
+        this.router.navigate(['/session', session.id]);
       },
       error: (error) => {
         console.error('Failed to create session:', error);
